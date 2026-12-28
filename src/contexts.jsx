@@ -222,40 +222,49 @@ export function AuthProvider({ children }) {
   }, [user])
 
   /* -------------------------------------------------------
-     Supabase passwordless login
+     Supabase email + password auth
   ------------------------------------------------------- */
 
-  const login = async (email, name = '', mode = 'login') => {
-    const cleanEmail = (email || '').trim().toLowerCase()
-
-    if (!cleanEmail) {
-      throw new Error('Please enter your email address.')
-    }
-
-    const cleanName = (name || '').trim()
-    const otpOptions = {
-      data: {
-        name:
-          cleanName ||
-          cleanEmail.split('@')[0] ||
-          'Giftly Member',
-        role:
-          mode === 'register' ? 'customer' : undefined,
-      },
-    }
-
-    const { error } = await supabase.auth.signInWithOtp({
-      email: cleanEmail,
-      options: otpOptions,
-    })
-
-    if (error) {
-      throw error
-    }
+  const friendlyAuthError = (error) => {
+    const msg = (error?.message || '').toLowerCase()
+    if (msg.includes('invalid login credentials')) return new Error('Incorrect email or password. If you registered with a magic link before, please register again with a password or reset your password.')
+    if (msg.includes('email not confirmed')) return new Error('Please confirm your email first — check your inbox for the confirmation link, then sign in.')
+    if (msg.includes('user already registered') || msg.includes('already been registered')) return new Error('An account with this email already exists. Please sign in instead.')
+    if (msg.includes('rate limit')) return new Error('Too many email attempts. Please wait a few minutes and try again.')
+    if (msg.includes('password')) return new Error(error.message)
+    return error
   }
 
-  const register = async (email, name) =>
-    login(email, name, 'register')
+  const login = async (email, password) => {
+    const cleanEmail = (email || '').trim().toLowerCase()
+    if (!cleanEmail) throw new Error('Please enter your email address.')
+    if (!password) throw new Error('Please enter your password.')
+    const { data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password })
+    if (error) throw friendlyAuthError(error)
+    return data
+  }
+
+  const register = async (email, name, password) => {
+    const cleanEmail = (email || '').trim().toLowerCase()
+    const cleanName = (name || '').trim()
+    if (!cleanName) throw new Error('Please enter your full name.')
+    if (!cleanEmail) throw new Error('Please enter your email address.')
+    if (!password || password.length < 6) throw new Error('Password must be at least 6 characters.')
+    const { data, error } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password,
+      options: {
+        emailRedirectTo: `${window.location.origin}/login`,
+        data: { name: cleanName, full_name: cleanName, role: 'customer' },
+      },
+    })
+    if (error) throw friendlyAuthError(error)
+    // Supabase returns a user with empty identities when email already registered (confirmations on)
+    if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      throw new Error('An account with this email already exists. Please sign in instead.')
+    }
+    return { ...data, needsConfirmation: !data?.session }
+  }
 
   /* -------------------------------------------------------
      Update user verification

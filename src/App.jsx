@@ -390,6 +390,7 @@ function LoginPage({ mode = 'login' }) {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
+  const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -405,10 +406,10 @@ function LoginPage({ mode = 'login' }) {
   const submit = async (event) => {
     event.preventDefault()
 
-    if (!email.trim()) {
-      setError('Please enter your email address.')
-      return
-    }
+    if (isRegister && !name.trim()) { setError('Please enter your full name.'); return }
+    if (!email.trim()) { setError('Please enter your email address.'); return }
+    if (!password) { setError('Please enter your password.'); return }
+    if (isRegister && password.length < 6) { setError('Password must be at least 6 characters.'); return }
 
     try {
       setLoading(true)
@@ -416,11 +417,15 @@ function LoginPage({ mode = 'login' }) {
       setMessage('')
 
       if (isRegister) {
-        await register(email, name)
-        setMessage('Check your email for the secure sign-in link to complete registration.')
+        const result = await register(email, name, password)
+        if (result?.needsConfirmation) {
+          setMessage('Account created. Please check your email and click the confirmation link, then sign in with your password.')
+        } else {
+          setMessage('Account created — signing you in…')
+        }
       } else {
-        await login(email)
-        setMessage('Check your email for the secure sign-in link.')
+        await login(email, password)
+        setMessage('Signed in — redirecting…')
       }
     } catch (caughtError) {
       console.error('Authentication error:', caughtError)
@@ -430,7 +435,7 @@ function LoginPage({ mode = 'login' }) {
     }
   }
 
-  return <main className="auth-page"><section className="auth-art"><Brand /><div><p className="eyebrow">Welcome to Giftly</p><h1>Give More.<br /><em>Save More.</em></h1><p>Explore the marketplace and prototype exchange tools.</p></div><small>Secure email sign-in · no password required</small></section><section className="auth-form"><p className="eyebrow">{isRegister ? 'Create your account' : 'Welcome back'}</p><h2>{isRegister ? 'Register' : 'Sign in'}</h2><p className="muted">Use a valid email to receive a secure magic link. Your account role is determined by your Supabase profile metadata.</p><div className="auth-mode-toggle" style={{ display: 'flex', gap: '10px', marginBottom: '16px' }}><button type="button" className={`button ${!isRegister ? 'primary' : 'outline'}`} onClick={() => navigate('/login')} style={{ flex: 1 }}>Login</button><button type="button" className={`button ${isRegister ? 'primary' : 'outline'}`} onClick={() => navigate('/register')} style={{ flex: 1 }}>Register</button></div><form onSubmit={submit}>{isRegister && <label>Full name<input type="text" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Your full name" /></label>}<label>Email address<input type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>{error && <p className="error-message" style={{ color: '#d92d20', marginTop: '10px' }}>{error}</p>}{message && <p className="success-message" style={{ color: '#07683d', marginTop: '10px' }}>{message}</p>}<button className="button primary" type="submit" disabled={loading}>{loading ? 'Sending…' : isRegister ? 'Create account' : 'Continue'} <ArrowRight size={16} /></button></form><p className="mock-note"><ShieldCheck size={15} /> This is secure email OTP sign-in with Supabase. No password is stored locally.</p></section></main>
+  return <main className="auth-page"><section className="auth-art"><Brand /><div><p className="eyebrow">Welcome to Giftly</p><h1>Give More.<br /><em>Save More.</em></h1><p>Explore the marketplace and prototype exchange tools.</p></div><small>Secure email + password sign-in</small></section><section className="auth-form"><p className="eyebrow">{isRegister ? 'Create your account' : 'Welcome back'}</p><h2>{isRegister ? 'Register' : 'Sign in'}</h2><p className="muted">Register with your name, email and a password, or sign in if you already have an account.</p><div className="auth-mode-toggle" style={{ display: 'flex', gap: '10px', marginBottom: '16px' }}><button type="button" className={`button ${!isRegister ? 'primary' : 'outline'}`} onClick={() => navigate('/login')} style={{ flex: 1 }}>Login</button><button type="button" className={`button ${isRegister ? 'primary' : 'outline'}`} onClick={() => navigate('/register')} style={{ flex: 1 }}>Register</button></div><form onSubmit={submit}>{isRegister && <label>Full name<input type="text" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Your full name" /></label>}<label>Email address<input type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label><label>Password<input type="password" required autoComplete={isRegister ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={isRegister ? 'At least 6 characters' : 'Your password'} /></label>{error && <p className="error-message" style={{ color: '#d92d20', marginTop: '10px' }}>{error}</p>}{message && <p className="success-message" style={{ color: '#07683d', marginTop: '10px' }}>{message}</p>}<button className="button primary" type="submit" disabled={loading}>{loading ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'} <ArrowRight size={16} /></button></form><p className="mock-note"><ShieldCheck size={15} /> Secure sign-in with Supabase. Your password is handled by Supabase Auth and never stored by Giftly.</p></section></main>
 }
 
 function DashboardPage() {
